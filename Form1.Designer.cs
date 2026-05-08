@@ -41,16 +41,17 @@
             btnPunto = new Button();
             tableLayoutPanel1.SuspendLayout();
             SuspendLayout();
+
             // 
             // lblOperacion
             // 
             lblOperacion.Font = new Font("Arial Rounded MT Bold", 16F);
-            lblOperacion.ForeColor = SystemColors.GrayText;
+            lblOperacion.ForeColor = Color.Gray;
             lblOperacion.Location = new Point(4, 4);
             lblOperacion.Name = "lblOperacion";
             lblOperacion.Size = new Size(320, 30);
             lblOperacion.TabIndex = 0;
-            lblOperacion.Text = "Listo para calcular =^..^=";
+            lblOperacion.Text = "Listo para calcular ";
             lblOperacion.TextAlign = ContentAlignment.MiddleRight;
             // 
             // txtPantalla

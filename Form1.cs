@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace CalculadoraBasica
 {
     public partial class Form1 : Form
@@ -7,13 +9,22 @@ namespace CalculadoraBasica
         private decimal acumulador = 0;
         private string historial = "";
 
+        private readonly string separadorDecimal =
+            CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator;
+
         public Form1()
         {
             InitializeComponent();
+
+            txtPantalla.Text = "0";
+            lblOperacion.Text = "Lista para calcular";
         }
 
+        // =========================
+        // BOTONES NUMÉRICOS
+        // =========================
 
-        public void BotonDigito_Click(object sender, EventArgs args)
+        public void BotonDigito_Click(object sender, EventArgs e)
         {
             if (sender is Button boton)
             {
@@ -23,118 +34,164 @@ namespace CalculadoraBasica
 
         private void AgregarAPantalla(string valor)
         {
+            if (valor == separadorDecimal &&
+                txtPantalla.Text.Contains(separadorDecimal))
+            {
+                return;
+            }
+
             if (iniciarNuevaEntrada)
             {
-                txtPantalla.Text = (valor == ".") ? "0." : valor;
+                txtPantalla.Text =
+                    valor == separadorDecimal
+                    ? "0" + separadorDecimal
+                    : valor;
+
                 iniciarNuevaEntrada = false;
-                return;
             }
-
-            if (valor == "." && txtPantalla.Text.Contains(".")) return;
-
-            if (txtPantalla.Text == "0" && valor != ".")
+            else
             {
-                txtPantalla.Text = valor;
-                return;
+                if (txtPantalla.Text == "0" &&
+                    valor != separadorDecimal)
+                {
+                    txtPantalla.Text = valor;
+                }
+                else
+                {
+                    txtPantalla.Text += valor;
+                }
             }
-
-            txtPantalla.Text += valor;
 
             if (operacionPendiente != null)
             {
                 lblOperacion.Text = historial + txtPantalla.Text;
             }
         }
-        private void BotonOperador_Click(object sender, EventArgs args)
-        {
-            if (sender is not Button button || button.Tag is not string nuevoOperador) return;
 
-            if (ObtenerValorPantalla(out decimal numeroActual))
+        // =========================
+        // OPERADORES
+        // =========================
+
+        private void BotonOperador_Click(object sender, EventArgs e)
+        {
+            if (sender is not Button boton ||
+                boton.Tag is not string nuevoOperador)
             {
-                // Si no hay operación pendiente, el acumulador toma el valor actual
-                if (operacionPendiente == null)
-                {
-                    acumulador = numeroActual;
-                }
-                else
-                {
-                    // Si ya había una operación, ejecutamos el cálculo previo antes de cambiar al nuevo operador
-                    if (AplicarOperacionPendiente(numeroActual, out decimal resultado))
-                    {
-                        acumulador = resultado;
-                    }
-                }
-
-                txtPantalla.Text = acumulador.ToString("0.#############");
-                operacionPendiente = nuevoOperador;
-                iniciarNuevaEntrada = true;
-                historial += $"{numeroActual} {nuevoOperador} ";
-                lblOperacion.Text = historial;
-
+                return;
             }
-        }
 
-        private void btnIgual_Click(object sender, EventArgs args)
-        {
-            if (ObtenerValorPantalla(out decimal numeroActual) && operacionPendiente != null)
+            if (!ObtenerValorPantalla(out decimal numeroActual))
             {
-                if (AplicarOperacionPendiente(numeroActual, out decimal resultado))
-                {
-                    // Mostrar resultado en pantalla
-                    txtPantalla.Text = resultado.ToString("0.#############");
-
-                    // Mostrar operación completa correctamente
-                    lblOperacion.Text = $"{historial}{numeroActual} = {resultado}";
-
-                    // Reiniciar estado
-                    acumulador = resultado;
-                    operacionPendiente = null;
-                    historial = "";
-                    iniciarNuevaEntrada = true;
-                }
+                return;
             }
+
+            if (operacionPendiente == null)
+            {
+                acumulador = numeroActual;
+            }
+            else
+            {
+                if (!AplicarOperacionPendiente(numeroActual, out decimal resultado))
+                {
+                    return;
+                }
+
+                acumulador = resultado;
+            }
+
+            txtPantalla.Text = FormatearNumero(acumulador);
+
+            operacionPendiente = nuevoOperador;
+            iniciarNuevaEntrada = true;
+
+            // Guardar historial parcial (ej: "7 + ")
+            historial = $"{FormatearNumero(acumulador)} {nuevoOperador} ";
+            lblOperacion.Text = historial;
         }
 
-        public static string FormatearNumero(decimal numero)
+        // =========================
+        // IGUAL
+        // =========================
+
+        private void btnIgual_Click(object sender, EventArgs e)
         {
-            return numero.ToString("0.#############");
+            if (operacionPendiente == null)
+            {
+                return;
+            }
+
+            if (!ObtenerValorPantalla(out decimal numeroActual))
+            {
+                return;
+            }
+
+            if (!AplicarOperacionPendiente(numeroActual, out decimal resultado))
+            {
+                return;
+            }
+
+            // Mostrar operación completa arriba (ej: "7 + 9 = 16")
+            string operacionCompleta =
+                $"{historial}{FormatearNumero(numeroActual)}";
+
+            txtPantalla.Text = FormatearNumero(resultado);
+
+            lblOperacion.Text =
+                $"{operacionCompleta} = {FormatearNumero(resultado)}";
+
+            acumulador = resultado;
+            operacionPendiente = null;
+            historial = "";
+            iniciarNuevaEntrada = true;
         }
 
-        private bool AplicarOperacionPendiente(decimal numeroActual, out decimal resultadoIntermedio)
+        // =========================
+        // OPERACIONES
+        // =========================
+
+        private bool AplicarOperacionPendiente(
+            decimal numeroActual,
+            out decimal resultado)
         {
-            resultadoIntermedio = acumulador;
+            resultado = acumulador;
 
             switch (operacionPendiente)
             {
                 case "+":
-                    resultadoIntermedio += numeroActual;
+                    resultado += numeroActual;
                     return true;
+
                 case "-":
-                    resultadoIntermedio -= numeroActual;
+                    resultado -= numeroActual;
                     return true;
+
                 case "*":
-                    resultadoIntermedio *= numeroActual;
+                    resultado *= numeroActual;
                     return true;
+
                 case "/":
-                    if (numeroActual != 0)
+                    if (numeroActual == 0)
                     {
-                        resultadoIntermedio /= numeroActual;
-                        return true;
-                    }
-                    else
-                    {
-                        MessageBox.Show("No se puede dividir por cero", "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show(
+                            "No se puede dividir por cero",
+                            "Error",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+
                         return false;
                     }
+
+                    resultado /= numeroActual;
+                    return true;
+
                 default:
                     return false;
             }
         }
 
-        private bool ObtenerValorPantalla(out decimal valor)
-        {
-            return decimal.TryParse(txtPantalla.Text, out valor);
-        }
+        // =========================
+        // BORRAR
+        // =========================
 
         private void btnBorrar_Click(object sender, EventArgs e)
         {
@@ -142,28 +199,67 @@ namespace CalculadoraBasica
             {
                 return;
             }
-            if (txtPantalla.Text.Length == 1 || txtPantalla.Text.Length == 2 && txtPantalla.Text.StartsWith("-"))
+
+            bool soloUnDigito =
+                txtPantalla.Text.Length == 1 ||
+                (txtPantalla.Text.Length == 2 &&
+                 txtPantalla.Text.StartsWith("-"));
+
+            if (soloUnDigito)
             {
                 txtPantalla.Text = "0";
                 iniciarNuevaEntrada = true;
                 return;
             }
-            txtPantalla.Text = txtPantalla.Text[..^1];
 
+            txtPantalla.Text = txtPantalla.Text[..^1];
         }
+
+        // =========================
+        // LIMPIAR
+        // =========================
 
         private void btnLimpiar_Click(object sender, EventArgs e)
         {
             acumulador = 0;
             operacionPendiente = null;
+            historial = "";
+
+            iniciarNuevaEntrada = true;
+
             txtPantalla.Text = "0";
             lblOperacion.Text = "Lista para calcular";
         }
 
+        // =========================
+        // CAMBIAR SIGNO
+        // =========================
+
         private void btnMasMenos_Click(object sender, EventArgs e)
         {
-            txtPantalla.Text = (txtPantalla.Text.StartsWith("-")) ? txtPantalla.Text[1..] : "-" + txtPantalla.Text;
+            if (txtPantalla.Text == "0")
+            {
+                return;
+            }
 
+            txtPantalla.Text =
+                txtPantalla.Text.StartsWith("-")
+                ? txtPantalla.Text[1..]
+                : "-" + txtPantalla.Text;
+        }
+
+        // =========================
+        // UTILIDADES
+        // =========================
+
+        private bool ObtenerValorPantalla(out decimal valor)
+        {
+            return decimal.TryParse(txtPantalla.Text, out valor);
+        }
+
+        private static string FormatearNumero(decimal numero)
+        {
+            return numero.ToString("0.#############");
         }
     }
 }
